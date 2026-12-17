@@ -1,0 +1,133 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Wordmark from '../components/Wordmark.astro';
+import Window from '../components/Window.astro';
+import Icon from '../components/Icon.astro';
+import { path, useTranslations, type Lang } from '../i18n/ui';
+import { contact } from '../data/resume';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = useTranslations(lang);
+const featured = (await getCollection('projects', (p) => p.id.startsWith(`${lang}/`) && p.data.featured && !p.data.draft))
+  .sort((a, b) => a.data.order - b.data.order)
+  .slice(0, 3);
+const slug = (id: string) => id.split('/')[1];
+---
+<Base title={t('home.title')} task="welcome.txt" logo={false}>
+  <div class="home wrap">
+    <nav class="desk" aria-label={t('nav.desktop')}>
+      <a href={path(lang, 'projects/')}><Icon name="folder" />{t('nav.projects')}</a>
+      <a href={path(lang, 'resume/')}><Icon name="resume" />{t('nav.resume')}</a>
+      <a href="#contact"><Icon name="contact" />{t('nav.contact')}</a>
+    </nav>
+
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title" class="visually-hidden">{t('home.title')}</h1>
+      <div class="mark"><Wordmark label="gui" id="hero" /></div>
+      <div class="copy">
+        <p class="lead">{t('home.lead')}</p>
+        <p class="muted">{t('home.sub')}</p>
+      </div>
+      <div class="ctas">
+        <a class="btn btn--chrome" href={path(lang, 'projects/')}>{t('home.cta.projects')}</a>
+        <a class="btn" href={path(lang, 'resume/')}>{t('home.cta.resume')}</a>
+      </div>
+    </section>
+
+    <div class="side">
+    {featured.length > 0 && (
+      <Window title="projects/" as="section" label={t('nav.projects')} class="folder">
+        <ul class="files" role="list">
+          {featured.map((p) => (
+            <li>
+              <a href={path(lang, `projects/${slug(p.id)}/`)}>
+                <Icon name={p.data.icon === 'tinta' ? 'tinta' : p.data.icon === 'texture' ? 'texture' : 'file'} size={44} />
+                <span class="name">
+                  <strong>{p.data.title}</strong>
+                  <span>{p.data.file}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+          <li class="soon">{t('projects.soon')}</li>
+        </ul>
+        <div><a class="btn btn--small" href={path(lang, 'projects/')}>{t('home.folder.open')}</a></div>
+      </Window>
+    )}
+
+    <section id="contact" class="contact" aria-labelledby="contact-title">
+    <Window title="contact.txt" as="div">
+      <h2 id="contact-title">{t('home.contact.title')}</h2>
+      <p class="body">{t('home.contact.body')}</p>
+      <div class="links">
+        <a class="btn btn--chrome" href={`mailto:${contact.email}`}>{t('home.contact.email')}</a>
+        <a class="btn btn--small" href={contact.github}>GitHub</a>
+        <a class="btn btn--small" href={contact.linkedin}>LinkedIn</a>
+      </div>
+    </Window>
+    </section>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .home {
+    display: grid; gap: 40px; align-items: start;
+    grid-template-columns: 96px minmax(0, 1fr) minmax(300px, 400px);
+    padding-top: 8px;
+  }
+  .desk { display: flex; flex-direction: column; gap: 22px; }
+  .desk a {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    text-decoration: none; font-size: 13px; line-height: 1.3; text-align: center; padding: 4px; border-radius: 10px;
+  }
+  .desk a:hover { background: rgba(242, 239, 228, .08); color: var(--cream); }
+
+  .hero { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+  /* The SVG has room around the letters for the orbit and sparkles. Pull it up so the top of "gui"
+     meets the top of projects/. */
+  .mark { max-width: 640px; margin-top: -44px; }
+  /* Text and buttons start where the g starts: 10.5% of the drawing's width, measured on screen. */
+  .copy, .ctas { padding-left: min(10.5%, 67px); }
+  .copy { display: flex; flex-direction: column; gap: 14px; max-width: calc(34rem + min(10.5%, 67px)); }
+  .lead { font-size: clamp(19px, 2.2vw, 22px); line-height: 1.45; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+
+  /* Right column: projects/ and contact.txt, same width, one under the other.
+     Its top lines up with the top of the desktop icons. */
+  .side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .files a {
+    display: flex; align-items: center; gap: 14px; padding: 10px; border-radius: 12px; text-decoration: none;
+  }
+  .files a:hover { background: rgba(242, 239, 228, .1); color: var(--cream); }
+  .files .soon { margin: 2px 10px 0; padding: 10px 14px; border: 2px dashed rgba(242, 239, 228, .35); border-radius: 12px; font-size: 14px; color: var(--muted); }
+  .name { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+  .name strong { font-weight: 700; }
+  .name span { font-size: 14px; color: var(--muted); }
+
+  .contact { scroll-margin-top: 24px; }
+  .contact h2 { font-size: 20px; }
+  .contact .body { font-size: 15px; line-height: 1.55; color: #d6d9f7; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+  .links .btn--chrome { min-height: 44px; padding: 0 20px; }
+
+  @media (max-width: 1100px) {
+    .home { grid-template-columns: 96px minmax(0, 1fr); }
+    .side { grid-column: 2; max-width: 520px; }
+  }
+  @media (max-width: 640px) {
+    .home { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .mark { margin-top: -12px; }
+    /* Phone: text and buttons centred under the wordmark, desktop icons centred under the buttons. */
+    .copy, .ctas { padding-left: 0; }
+    .copy { text-align: center; margin-inline: auto; }
+    .ctas { flex-wrap: nowrap; justify-content: center; gap: 10px; }
+    .ctas .btn { flex: 1 1 0; max-width: 200px; padding-inline: 12px; white-space: nowrap; }
+    .desk { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 14px; order: 2; }
+    .desk a { width: 84px; }
+    .side { grid-column: auto; order: 3; }
+  }
+</style>

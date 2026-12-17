@@ -1,0 +1,47 @@
+---
+// Suggests the other language when the browser prefers it. Never redirects; a closed note stays closed.
+import { other, useTranslations, type Lang } from '../i18n/ui';
+interface Props { lang: Lang; href: string }
+const { lang, href } = Astro.props;
+const t = useTranslations(lang);
+const target = other(lang);
+---
+<aside class="suggest no-print" data-target={target} hidden>
+  <p lang={target}>{t('lang.suggest')}</p>
+  <a class="btn btn--small" href={href} hreflang={target} lang={target}>{t('lang.switch')}</a>
+  <button type="button" class="x" aria-label={t('lang.dismiss')}>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>
+  </button>
+</aside>
+<style>
+  .suggest {
+    position: fixed; z-index: 30; right: 16px; bottom: 92px; max-width: min(420px, calc(100vw - 32px));
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    padding: 12px 12px 12px 20px; border: 2px solid var(--cream); border-radius: 22px;
+    background: var(--ink); box-shadow: 8px 8px 0 var(--cobalt);
+  }
+  .suggest[hidden] { display: none; }
+  .suggest p { flex: 1 0 100%; font-size: 15px; }
+  .suggest .btn { flex: 1; }
+  .x {
+    width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--cream);
+    background: transparent; color: var(--cream); cursor: pointer; display: grid; place-items: center;
+  }
+  .x:hover { background: rgba(242, 239, 228, .1); }
+</style>
+<script>
+  const box = document.querySelector<HTMLElement>('.suggest');
+  const key = 'gui:lang-suggest-closed';
+  if (box) {
+    const target = box.dataset.target ?? '';
+    const prefers = (navigator.languages?.[0] ?? navigator.language ?? '').toLowerCase();
+    const wantsTarget = target === 'pt' ? prefers.startsWith('pt') : !prefers.startsWith('pt');
+    let closed = false;
+    try { closed = localStorage.getItem(key) === '1'; } catch {}
+    if (wantsTarget && !closed) box.hidden = false;
+    box.querySelector('.x')?.addEventListener('click', () => {
+      box.hidden = true;
+      try { localStorage.setItem(key, '1'); } catch {}
+    });
+  }
+</script>

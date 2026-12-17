@@ -1,0 +1,33 @@
+---
+// An OS window with a chrome title bar. The bar's dots are decoration, not controls.
+interface Props { title: string; as?: 'article' | 'section' | 'div'; label?: string; class?: string }
+const { title, as: Tag = 'article', label, class: cls } = Astro.props;
+---
+<Tag class:list={['window', cls]} aria-label={label}>
+  <div class="bar">
+    <span class="title">{title}</span>
+    <span class="dots" aria-hidden="true">
+      <span><svg viewBox="0 0 10 10"><path d="M2 7.5H8"></path></svg></span>
+      <span class="close"><svg viewBox="0 0 10 10"><path d="M2.5 2.5L7.5 7.5M7.5 2.5L2.5 7.5"></path></svg></span>
+    </span>
+  </div>
+  <div class="body"><slot /></div>
+</Tag>
+<style>
+  .window {
+    border: 2px solid var(--cream); border-radius: 22px; overflow: hidden;
+    background: rgba(34, 54, 255, .18);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  }
+  .bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 8px; padding: 0 8px 0 18px; height: 40px; border-radius: 999px;
+    background: var(--chrome-bar); color: var(--ink);
+  }
+  .title { font-family: var(--display); font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dots { display: flex; gap: 6px; }
+  .dots > span { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--ink); background: var(--cream); display: grid; place-items: center; }
+  .dots svg { width: 10px; height: 10px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+  .dots .close { background: var(--pink); }
+  .body { padding: 14px 22px 24px; display: flex; flex-direction: column; gap: 18px; }
+</style>

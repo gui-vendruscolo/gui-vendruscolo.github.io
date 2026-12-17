@@ -1,0 +1,48 @@
+---
+import { render, type CollectionEntry } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Window from '../components/Window.astro';
+import ProjectArt from '../components/ProjectArt.astro';
+import TextureLab from '../components/TextureLab.astro';
+import { path, useTranslations, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang; entry: CollectionEntry<'projects'> }
+const { lang, entry } = Astro.props;
+const t = useTranslations(lang);
+const { Content } = await render(entry);
+---
+<Base title={`${entry.data.title}, Guilherme`} description={entry.data.summary} current="projects" task={entry.data.file}>
+  <div class="wrap page">
+    <a class="back" href={path(lang, 'projects/')}>{t('projects.back')}</a>
+    <Window title={entry.data.file} as="article" class="doc">
+      <header class="head">
+        <h1>{entry.data.title}</h1>
+        <p class="sum">{entry.data.summary}</p>
+      </header>
+      {entry.data.icon === 'texture'
+        ? <TextureLab lang={lang} />
+        : <div class="art"><ProjectArt icon={entry.data.icon} label={t('project.media')} /></div>}
+      <div class="prose"><Content /></div>
+      <dl class="meta">
+        <div><dt>{t('project.stack')}</dt><dd>{entry.data.stack.join(', ')}</dd></div>
+        {entry.data.links.length > 0 && (
+          <div><dt>{t('project.links')}</dt><dd class="links">{entry.data.links.map((l) => <a class="btn btn--small" href={l.href}>{l.label}</a>)}</dd></div>
+        )}
+      </dl>
+    </Window>
+  </div>
+</Base>
+<style>
+  .page { display: flex; flex-direction: column; gap: 20px; padding-top: 16px; max-width: 920px; }
+  .back { align-self: flex-start; font-size: 15px; padding: 10px 0; }
+  .back::before { content: '‹ '; }
+  .doc :global(.body) { padding: 20px clamp(20px, 4vw, 40px) 36px; gap: 24px; }
+  .head { display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: clamp(28px, 5vw, 48px); font-weight: 900; }
+  .sum { font-size: 19px; line-height: 1.5; max-width: 40rem; }
+  .art { max-width: 560px; width: 100%; }
+  .meta { margin: 0; display: grid; gap: 16px; border-top: 2px solid var(--line); padding-top: 20px; }
+  .meta dt { font-family: var(--display); font-size: 13px; color: var(--muted); }
+  .meta dd { margin: 4px 0 0; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>

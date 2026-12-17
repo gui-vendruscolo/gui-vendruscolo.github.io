@@ -1,0 +1,22 @@
+---
+// Primary badge: racing plate in Kanit Black Italic. Used in the header and on the résumé.
+interface Props { label?: string; width?: string; id?: string }
+const { label = 'Guilherme', width = '100%', id = 'rp' } = Astro.props;
+const plate = '110,62 590,62 550,180 70,180';
+---
+<svg viewBox="0 0 600 240" role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : "true"} style={`width: ${width}; overflow: visible; display: block`}>
+  <defs>
+    <pattern id={`${id}ht`} width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="2" fill="#2236ff"></circle></pattern>
+    <clipPath id={`${id}clip`}><polygon points={plate}></polygon></clipPath>
+  </defs>
+  <g fill="#2236ff"><polygon points="82,70 98,70 62,176 46,176"></polygon><polygon points="52,90 66,90 44,156 30,156"></polygon><polygon points="24,106 36,106 24,140 12,140"></polygon></g>
+  <polygon points={plate} transform="translate(9 9)" fill="#2236ff"></polygon>
+  <polygon points={plate} fill="#f2efe4"></polygon>
+  <polygon points="440,62 590,62 566,134" fill={`url(#${id}ht)`} clip-path={`url(#${id}clip)`}></polygon>
+  <polygon points="119,70 579,70 545,172 82,172" fill="none" stroke="#0a0c33" stroke-width="2"></polygon>
+  <text x="325" y="150" text-anchor="middle" font-family="Kanit, 'Arial Black', sans-serif" font-style="italic" font-weight="900" font-size="80" textLength="410" lengthAdjust="spacingAndGlyphs" fill="#0a0c33">GUILHERME</text>
+  <polygon points="318,166 566,166 554,204 306,204" fill="#2236ff" stroke="#0a0c33" stroke-width="3"></polygon>
+  <text x="436" y="192" text-anchor="middle" font-family="Kanit, 'Arial Black', sans-serif" font-style="italic" font-weight="700" font-size="17" textLength="186" lengthAdjust="spacingAndGlyphs" fill="#f2efe4">SOFTWARE ENGINEER</text>
+  <path d="M112 18C116.3 53.2 116.3 53.2 148 58C116.3 62.8 116.3 62.8 112 98C107.7 62.8 107.7 62.8 76 58C107.7 53.2 107.7 53.2 112 18Z" fill="#f2efe4" stroke="#0a0c33" stroke-width="4" stroke-linejoin="round"></path>
+  <path d="M586 196C587.6 210.1 587.6 210.1 599 212C587.6 213.9 587.6 213.9 586 228C584.4 213.9 584.4 213.9 573 212C584.4 210.1 584.4 210.1 586 196Z" fill="#f2efe4"></path>
+</svg>

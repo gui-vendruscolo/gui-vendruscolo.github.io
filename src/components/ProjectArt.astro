@@ -1,0 +1,32 @@
+---
+// The picture inside a project's window: real tiles from the texture extension, a slot for Tinta
+// until there is a recording.
+import Icon from './Icon.astro';
+import { asset } from '../i18n/ui';
+interface Props { icon: 'tinta' | 'texture' | 'file'; label: string }
+const { icon, label } = Astro.props;
+// Tiles repeat at their real size, so each cell shows a crisp piece of a seamless texture.
+const tiles = ['bricks', 'wood', 'fabric', 'grass', 'metal', 'stone', 'dirt', 'sand', 'concrete'];
+---
+{icon === 'texture' ? (
+  <div class="tiles" aria-hidden="true">
+    {tiles.map((t) => <span style={`background-image: url(${asset(`projects/texture-lab/materials/${t}.png`)})`}></span>)}
+  </div>
+) : (
+  <div class="slot">
+    <Icon name={icon === 'tinta' ? 'tinta' : 'file'} size={72} />
+    <span>{label}</span>
+  </div>
+)}
+<style>
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tiles span {
+    aspect-ratio: 1; border-radius: 6px; background-size: 128px; background-position: center;
+    image-rendering: pixelated; box-shadow: inset 0 0 0 1px rgba(10, 12, 51, .35);
+  }
+  .slot {
+    aspect-ratio: 3 / 2; border-radius: 12px; display: grid; place-content: center; justify-items: center; gap: 10px;
+    background: radial-gradient(circle, rgba(34, 54, 255, .55) 1.5px, transparent 2px) 0 0/10px 10px, rgba(10, 12, 51, .6);
+    border: 2px dashed rgba(242, 239, 228, .45); color: var(--muted); font-size: 14px; text-align: center; padding: 12px;
+  }
+</style>

@@ -1,0 +1,16 @@
+---
+// Secondary badge: Pirata One on an oval band over a four-point star. Footer and 404.
+interface Props { label?: string; width?: string }
+const { label = 'Guilherme', width = '100%' } = Astro.props;
+---
+<svg viewBox="0 0 600 300" role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : "true"} style={`width: ${width}; overflow: visible; display: block`}>
+  <path d="M300 2C399.3 99.7 399.3 99.7 592 150C399.3 200.3 399.3 200.3 300 298C200.7 200.3 200.7 200.3 8 150C200.7 99.7 200.7 99.7 300 2Z" fill="#2236ff" stroke="#f2efe4" stroke-width="5" stroke-linejoin="round"></path>
+  <path d="M300 22C389.1 106.5 389.1 106.5 562 150C389.1 193.5 389.1 193.5 300 278C210.9 193.5 210.9 193.5 38 150C210.9 106.5 210.9 106.5 300 22Z" fill="none" stroke="#0a0c33" stroke-width="3" stroke-linejoin="round"></path>
+  <ellipse cx="300" cy="158" rx="250" ry="62" fill="#0a0c33" stroke="#f2efe4" stroke-width="5"></ellipse>
+  <ellipse cx="300" cy="158" rx="236" ry="50" fill="none" stroke="#f2efe4" stroke-width="1.5"></ellipse>
+  <text x="300" y="190" text-anchor="middle" font-family="'Pirata One', 'Old English Text MT', serif" font-size="104" textLength="380" lengthAdjust="spacingAndGlyphs" fill="#f2efe4">Guilherme</text>
+  <rect x="210" y="234" width="180" height="26" rx="13" fill="#0a0c33" stroke="#f2efe4" stroke-width="2"></rect>
+  <text x="300" y="252" text-anchor="middle" font-family="Kanit, 'Arial Black', sans-serif" font-style="italic" font-weight="700" font-size="14" textLength="142" lengthAdjust="spacingAndGlyphs" fill="#f2efe4">SOFTWARE ENGINEER</text>
+  <path class="tw" d="M84 82C85.4 96.1 85.4 96.1 96 98C85.4 99.9 85.4 99.9 84 114C82.6 99.9 82.6 99.9 72 98C82.6 96.1 82.6 96.1 84 82Z" fill="#f2efe4"></path>
+  <path class="tw tw2" d="M516 206C517.4 220.1 517.4 220.1 528 222C517.4 223.9 517.4 223.9 516 238C514.6 223.9 514.6 223.9 504 222C514.6 220.1 514.6 220.1 516 206Z" fill="#f2efe4"></path>
+</svg>

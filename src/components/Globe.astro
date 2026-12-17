@@ -1,0 +1,81 @@
+---
+// Demoscene background: a wireframe globe turning slowly behind the page. Decorative only.
+---
+<canvas class="globe" aria-hidden="true"></canvas>
+<style>
+  .globe {
+    position: fixed; z-index: 0; pointer-events: none;
+    right: -12vmin; top: 6vmin; width: min(78vmin, 720px); height: min(78vmin, 720px);
+    opacity: .24;
+  }
+  @media (max-width: 720px) { .globe { opacity: .14; } }
+  @media print { .globe { display: none; } }
+</style>
+<script>
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.globe');
+  const ctx = canvas?.getContext('2d');
+  if (canvas && ctx) {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    const tilt = -0.42;
+    let angle = 0.6;
+    let raf = 0;
+    let last = 0;
+
+    const size = () => {
+      const r = canvas.getBoundingClientRect();
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(r.width * dpr);
+      canvas.height = Math.round(r.height * dpr);
+    };
+
+    // Rotate a point on the unit sphere around Y, then tilt around X; returns screen x, y and depth.
+    const project = (lat: number, lon: number, R: number, c: number) => {
+      const x0 = Math.cos(lat) * Math.sin(lon + angle);
+      const y0 = Math.sin(lat);
+      const z0 = Math.cos(lat) * Math.cos(lon + angle);
+      const y = y0 * Math.cos(tilt) - z0 * Math.sin(tilt);
+      const z = y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
+      return { x: c + x0 * R, y: c - y * R, z };
+    };
+
+    const line = (pts: { x: number; y: number; z: number }[]) => {
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const front = a.z + b.z > 0;
+        ctx.globalAlpha = front ? 1 : 0.28;
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+    };
+
+    const draw = () => {
+      const w = canvas.width, c = w / 2, R = w * 0.46;
+      ctx.clearRect(0, 0, w, w);
+      ctx.strokeStyle = '#c8b8ff';
+      ctx.lineWidth = Math.max(1, w / 420);
+      const steps = 64;
+      for (let m = 0; m < 12; m++) {
+        const lon = (m / 12) * Math.PI * 2;
+        line(Array.from({ length: steps + 1 }, (_, i) => project(-Math.PI / 2 + (i / steps) * Math.PI, lon, R, c)));
+      }
+      for (let p = 1; p < 8; p++) {
+        const lat = -Math.PI / 2 + (p / 8) * Math.PI;
+        line(Array.from({ length: steps + 1 }, (_, i) => project(lat, (i / steps) * Math.PI * 2, R, c)));
+      }
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(c, c, R, 0, Math.PI * 2); ctx.stroke();
+    };
+
+    const frame = (t: number) => {
+      if (last) angle += Math.min(t - last, 50) * 0.00012;
+      last = t;
+      draw();
+      raf = requestAnimationFrame(frame);
+    };
+    const start = () => { cancelAnimationFrame(raf); last = 0; if (reduce.matches || document.hidden) draw(); else raf = requestAnimationFrame(frame); };
+
+    size(); start();
+    addEventListener('resize', () => { size(); draw(); });
+    reduce.addEventListener('change', start);
+    document.addEventListener('visibilitychange', start);
+  }
+</script>

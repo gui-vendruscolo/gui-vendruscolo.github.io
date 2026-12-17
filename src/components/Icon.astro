@@ -1,0 +1,47 @@
+---
+// Desktop icons, drawn as die-cut stickers.
+interface Props { name: 'tinta' | 'texture' | 'file' | 'folder' | 'resume' | 'contact'; size?: number }
+const { name, size = 64 } = Astro.props;
+---
+<svg aria-hidden="true" width={size} height={size} viewBox="0 0 64 64">
+  {name === 'tinta' && (
+    <Fragment>
+      <path d="M32 4C44 4 58 14 58 30C58 42 50 46 44 44C38 42 36 46 38 52C40 58 34 60 30 60C16 60 6 48 6 32C6 16 18 4 32 4Z" fill="#f2efe4" stroke="#0a0c33" stroke-width="3"></path>
+      <circle cx="22" cy="24" r="6" fill="#ff9fe0"></circle><circle cx="38" cy="18" r="5" fill="#9cf0ff"></circle><circle cx="20" cy="42" r="5" fill="#2236ff"></circle>
+    </Fragment>
+  )}
+  {name === 'texture' && (
+    <Fragment>
+      <rect x="6" y="6" width="52" height="52" rx="10" fill="#f2efe4"></rect>
+      <rect x="14" y="14" width="12" height="12" fill="#2236ff"></rect><rect x="38" y="14" width="12" height="12" fill="#2236ff"></rect>
+      <rect x="26" y="26" width="12" height="12" fill="#ff9fe0"></rect>
+      <rect x="14" y="38" width="12" height="12" fill="#2236ff"></rect><rect x="38" y="38" width="12" height="12" fill="#2236ff"></rect>
+    </Fragment>
+  )}
+  {name === 'folder' && (
+    <Fragment>
+      <path d="M4 14C4 11 6 9 9 9H24L30 15H55C58 15 60 17 60 20V50C60 53 58 55 55 55H9C6 55 4 53 4 50Z" fill="#2236ff" stroke="#f2efe4" stroke-width="3" stroke-linejoin="round"></path>
+      <path d="M4 24H60V50C60 53 58 55 55 55H9C6 55 4 53 4 50Z" fill="#f2efe4"></path>
+      <path d="M32 29C33 37 33 37 41 38C33 39 33 39 32 47C31 39 31 39 23 38C31 37 31 37 32 29Z" fill="#2236ff"></path>
+    </Fragment>
+  )}
+  {name === 'file' && (
+    <Fragment>
+      <path d="M14 4H40L52 16V60H14Z" fill="#f2efe4"></path><path d="M40 4V16H52" fill="#9cf0ff"></path>
+      <rect x="21" y="28" width="24" height="4" rx="2" fill="#2236ff"></rect><rect x="21" y="37" width="24" height="4" rx="2" fill="#2236ff"></rect><rect x="21" y="46" width="14" height="4" rx="2" fill="#2236ff"></rect>
+    </Fragment>
+  )}
+  {name === 'resume' && (
+    <Fragment>
+      <path d="M14 4H40L52 16V60H14Z" fill="#f2efe4"></path><path d="M40 4V16H52" fill="#c8b8ff"></path>
+      <path d="M33 26C34 34 34 34 42 35C34 36 34 36 33 44C32 36 32 36 24 35C32 34 32 34 33 26Z" fill="#2236ff"></path>
+    </Fragment>
+  )}
+  {name === 'contact' && (
+    <Fragment>
+      <rect x="6" y="14" width="52" height="38" rx="8" fill="#f2efe4"></rect>
+      <path d="M8 18L32 36L56 18" fill="none" stroke="#2236ff" stroke-width="4" stroke-linejoin="round"></path>
+      <path d="M52 2C53 9 53 9 60 10C53 11 53 11 52 18C51 11 51 11 44 10C51 9 51 9 52 2Z" fill="#9cf0ff"></path>
+    </Fragment>
+  )}
+</svg>

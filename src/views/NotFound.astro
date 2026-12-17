@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+import BadgeStar from '../components/BadgeStar.astro';
+import { path, useTranslations } from '../i18n/ui';
+const en = useTranslations('en');
+const pt = useTranslations('pt');
+---
+<Base title={en('notfound.title')} task="404">
+  <section class="wrap lost">
+    <div class="star"><BadgeStar label="" width="100%" /></div>
+    <h1>{en('notfound.title')}</h1>
+    <p>{en('notfound.body')}</p>
+    <a class="btn btn--chrome" href={path('en')}>{en('notfound.home')}</a>
+    <p lang="pt-BR" class="muted pt">{pt('notfound.body')} <a href={path('pt')}>{pt('notfound.home')}</a>.</p>
+  </section>
+</Base>
+<style>
+  .lost { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 20px; padding-top: 24px; max-width: 640px; }
+  .star { width: min(100%, 460px); margin-bottom: 12px; }
+  h1 { font-size: clamp(28px, 5vw, 44px); font-weight: 900; }
+  .pt { font-size: 15px; margin-top: 12px; }
+</style>

@@ -1,0 +1,105 @@
+/* gui: dark Y2K. Ink, cobalt and cream carry everything; lilac, pink and cyan only live
+   inside chrome, stickers and halftone, never on text. */
+:root {
+  --ink: #0a0c33;
+  --cobalt: #2236ff;
+  --cream: #f2efe4;
+  --lilac: #c8b8ff;
+  --pink: #ff9fe0;
+  --cyan: #9cf0ff;
+  --muted: #aab0e6;
+  --line: #2a2f6e;
+
+  --display: 'Unbounded', 'Arial Black', sans-serif;
+  --body: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+
+  /* Chrome: a smooth sweep from white to lilac and back, with a cyan bounce at the bottom.
+     The darkest stop (#8f86e8) still gives the ink text 6:1, so titles read across the whole bar. */
+  --chrome: linear-gradient(180deg, #ffffff 0%, #e6dfff 28%, #b6aaf5 50%, #8f86e8 62%, #aea5f1 76%, #ece6ff 100%);
+  --chrome-bar: linear-gradient(180deg, #ffffff 0%, #e2dbff 28%, #b3a8f5 50%, #8f86e8 62%, #a9a0f0 74%, #d4f8ff 100%);
+
+  --pad: clamp(20px, 4vw, 40px);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { background: var(--ink); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a { color: var(--cream); text-underline-offset: 3px; }
+a:hover { color: var(--lilac); }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; border-radius: 4px; }
+
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; margin: 0; font-weight: 700; }
+p { margin: 0; }
+img, svg, video { max-width: 100%; }
+
+.wrap { width: 100%; max-width: 1360px; margin-inline: auto; padding-inline: var(--pad); }
+.muted { color: var(--muted); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+.skip {
+  position: absolute; left: 12px; top: -60px; z-index: 50;
+  padding: 10px 18px; border-radius: 999px; background: var(--cream); color: var(--ink);
+  font-weight: 700; text-decoration: none;
+}
+.skip:focus { top: 12px; }
+
+/* Buttons: one chrome pill for the main action, outlined pills for the rest. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 26px; border-radius: 999px;
+  border: 2px solid var(--cream); color: var(--cream);
+  font-family: var(--display); font-size: 14px; font-weight: 400;
+  text-decoration: none; cursor: pointer; background: transparent;
+}
+.btn:hover { background: rgba(242, 239, 228, .1); color: var(--cream); }
+.btn--chrome { background: var(--chrome); color: var(--ink); font-weight: 700; }
+.btn--chrome:hover { background: var(--chrome); color: var(--ink); filter: brightness(1.08); }
+.btn--small { min-height: 44px; padding: 0 18px; font-family: var(--body); font-size: 15px; font-weight: 500; }
+
+/* CRT layer: scanlines and grain over the whole page, never catching clicks. */
+.crt {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px);
+}
+.grain {
+  position: fixed; inset: 0; z-index: 41; pointer-events: none;
+  width: 100%; height: 100%; opacity: .13; mix-blend-mode: screen;
+}
+
+/* Twinkling sparkles, the only ambient motion besides the globe. */
+.tw { transform-box: fill-box; transform-origin: center; animation: tw 3.2s ease-in-out infinite; }
+.tw2 { animation-delay: -1.6s; }
+@keyframes tw { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.55) rotate(45deg); } }
+
+/* Long-form text inside project windows. */
+.prose { display: flex; flex-direction: column; gap: 18px; max-width: 68ch; }
+.prose h2 { font-size: 20px; margin-top: 18px; }
+.prose p, .prose li { color: #d6d9f7; }
+.prose ul, .prose ol { margin: 0; padding-left: 1.2em; }
+.prose code { font-size: .92em; background: rgba(242, 239, 228, .1); padding: 1px 6px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tw { animation: none; }
+  * { scroll-behavior: auto !important; }
+}
+
+@media print {
+  .crt, .grain, .no-print { display: none !important; }
+}
