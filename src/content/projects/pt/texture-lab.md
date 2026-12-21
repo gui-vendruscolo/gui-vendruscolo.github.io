@@ -6,8 +6,8 @@ icon: texture
 featured: true
 order: 2
 stack: [Lua, API do Aseprite]
-links:
-  - { label: '[Código no GitHub]', href: 'https://github.com/gui-vendruscolo/[repository]' }
+# Add the itch.io link here once the page is up, e.g. { label: 'itch.io', href: 'https://<user>.itch.io/procedural-texture-lab' }
+links: []
 ---
 
 ## O que faz

@@ -43,7 +43,7 @@ const slug = (id: string) => id.split('/')[1];
           {featured.map((p) => (
             <li>
               <a href={path(lang, `projects/${slug(p.id)}/`)}>
-                <Icon name={p.data.icon === 'tinta' ? 'tinta' : p.data.icon === 'texture' ? 'texture' : 'file'} size={44} />
+                <Icon name={p.data.icon} size={44} />
                 <span class="name">
                   <strong>{p.data.title}</strong>
                   <span>{p.data.file}</span>

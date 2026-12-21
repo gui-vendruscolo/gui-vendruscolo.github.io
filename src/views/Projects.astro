@@ -9,6 +9,9 @@ interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = useTranslations(lang);
 const projects = (await getCollection('projects', (p) => p.id.startsWith(`${lang}/`) && !p.data.draft)).sort((a, b) => a.data.order - b.data.order);
+// The 'more coming soon' card takes one cell when the last row has room, and the whole row below
+// when the projects fill their rows exactly. The grid has 1, 2 or 3 columns depending on its width.
+const full = [2, 3].filter((columns) => projects.length % columns === 0).map((columns) => `full-${columns}`);
 ---
 <Base title={`${t('projects.title')}, Guilherme`} current="projects" task="projects/">
   <div class="wrap page">
@@ -20,14 +23,14 @@ const projects = (await getCollection('projects', (p) => p.id.startsWith(`${lang
       {projects.map((p) => (
         <li>
           <Window title={p.data.file} as="div">
-            <ProjectArt icon={p.data.icon} label={t('project.media')} />
+            <ProjectArt lang={lang} icon={p.data.icon} cover={p.data.cover} label={t('project.media')} decorative square />
             <h2><a href={path(lang, `projects/${p.id.split('/')[1]}/`)}>{p.data.title}</a></h2>
             <p class="sum">{p.data.summary}</p>
             <p class="stack">{p.data.stack.join(', ')}</p>
           </Window>
         </li>
       ))}
-      <li class="soon">
+      <li class:list={['soon', full]}>
         <p class="soon-title">{t('projects.soon')}</p>
         <p class="muted">{t('projects.soonNote')}</p>
       </li>
@@ -35,20 +38,33 @@ const projects = (await getCollection('projects', (p) => p.id.startsWith(`${lang
   </div>
 </Base>
 <style>
-  .page { display: flex; flex-direction: column; gap: 36px; padding-top: 24px; }
+  .page { display: flex; flex-direction: column; gap: 36px; padding-top: 24px; container: projects / inline-size; }
   .intro { display: flex; flex-direction: column; gap: 14px; max-width: 40rem; }
   h1 { font-size: clamp(34px, 6vw, 64px); font-weight: 900; font-style: italic; }
-  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+  .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+  /* Every card in a row is as tall as the tallest, with the stack line at the bottom. */
+  .grid > li { display: flex; }
+  .grid :global(.window) { flex: 1; display: flex; flex-direction: column; }
+  .grid :global(.window .body) { flex: 1; }
   .grid h2 { font-size: 20px; }
   .grid h2 a { text-decoration: none; }
   .grid h2 a::after { content: ''; position: absolute; inset: 0; }
   .grid :global(.window) { position: relative; }
   .grid :global(.window:has(a:hover)) { box-shadow: 8px 8px 0 var(--cobalt); }
   .sum { color: #d6d9f7; font-size: 15px; }
-  .stack { color: var(--muted); font-size: 14px; }
+  .stack { color: var(--muted); font-size: 14px; margin-top: auto; }
   .soon {
-    display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 220px; padding: 28px;
+    display: flex; flex-direction: column; justify-content: center; gap: 8px; min-height: 160px; padding: 28px;
     border: 2px dashed rgba(242, 239, 228, .4); border-radius: 16px; font-size: 15px;
   }
   .soon-title { font-family: var(--display); font-size: 20px; font-weight: 900; font-style: italic; }
+  @container projects (min-width: 788px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .soon.full-2 { grid-column: 1 / -1; }
+  }
+  @container projects (min-width: 1196px) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .soon.full-2 { grid-column: auto; }
+    .soon.full-3 { grid-column: 1 / -1; }
+  }
 </style>

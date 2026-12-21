@@ -1,0 +1,757 @@
+---
+// A small working copy of Tinta's editor for its project page. It renders the same Markdown the
+// app does, hides the syntax outside the line being edited, and plays the part of another program
+// writing to the file, so the merge, the green highlight and the conflict banner can be tried here.
+// The merge follows the app: a three-way diff from the last saved text, and a conflict only when
+// both sides touched the same passage.
+import type { Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const copy = {
+  en: {
+    title: 'Live preview and outside edits',
+    note: 'Click any line to edit it: the Markdown syntax shows only on that line. Then let another program write to the same file.',
+    file: 'release.md',
+    editor: 'Sample Markdown file',
+    external: 'Simulate an outside edit',
+    conflict: 'Simulate a conflict',
+    reset: 'Start over',
+    conflictTitle: 'This file changed outside Tinta in the same passage you are editing.',
+    conflictBody: 'Nothing is saved until you choose which version stays.',
+    useDisk: 'Use the one on disk',
+    keepMine: 'Keep mine',
+    undoHint: 'Ctrl+Z brings your text back',
+    undo: 'Undo',
+    fine: 'Nothing here reaches a disk. Your changes stay pending, like in the moment before autosave, so there is time to see the merge.',
+  },
+  pt: {
+    title: 'Live preview e edições de fora',
+    note: 'Clique em qualquer linha para editar: a sintaxe do Markdown aparece só nela. Depois deixe outro programa gravar no mesmo arquivo.',
+    file: 'lancamento.md',
+    editor: 'Arquivo Markdown de exemplo',
+    external: 'Simular edição externa',
+    conflict: 'Simular conflito',
+    reset: 'Recomeçar o exemplo',
+    conflictTitle: 'Este arquivo mudou fora do Tinta no mesmo trecho que você está editando.',
+    conflictBody: 'Nada é gravado até você escolher qual versão fica.',
+    useDisk: 'Usar a do disco',
+    keepMine: 'Manter a minha',
+    undoHint: 'Ctrl+Z traz o seu texto de volta',
+    undo: 'Desfazer',
+    fine: 'Aqui nada vai para o disco. Suas mudanças ficam pendentes, como nos instantes antes do salvamento automático, para dar tempo de ver a junção.',
+  },
+}[lang];
+
+// The file, the edits the other program makes, in order, and the words the status bar uses.
+// Comments use the app's own format, which is the same in both languages.
+const config = {
+  en: {
+    doc: [
+      '# Release 2.0',
+      'A checklist the deploy script updates while you read.',
+      '## Before publishing',
+      '- [x] Tests passing',
+      '- [ ] Build the **Windows** installer',
+      '- [ ] Review the *release notes*',
+      '> Publish by `Friday`, after lunch.',
+      'The <!-- comentário #1: check with the team -->announcement text<!-- /comentário #1 --> is in the [draft](draft.md).',
+    ],
+    edits: [
+      { line: 4, find: '[ ]', replace: '[x]', log: 'Another program ticked “Build the installer”.' },
+      { line: 3, find: 'Tests passing', replace: 'Tests passing (412 of 412)', log: 'Another program added the test count.' },
+      { line: 5, find: '[ ]', replace: '[x]', log: 'Another program ticked “Review the release notes”.' },
+    ],
+    deadline: 6,
+    days: ['Friday', 'Monday', 'Thursday', 'Wednesday'],
+    msg: {
+      saved: 'Saved',
+      unsaved: 'Not saved',
+      paused: 'Saving paused',
+      merged: 'Your unsaved changes were kept.',
+      conflict: 'You changed the deadline to {mine}, and another program changed it to {disk} before that was saved.',
+      usedDisk: 'The version on disk stays.',
+      keptMine: 'Your version was saved.',
+      undone: 'Your text is back.',
+      ticked: 'You ticked a task.',
+      done: 'The other program has nothing left to change. Start over to see it again.',
+    },
+  },
+  pt: {
+    doc: [
+      '# Lançamento 2.0',
+      'Checklist que o script de deploy atualiza enquanto você lê.',
+      '## Antes de publicar',
+      '- [x] Testes passando',
+      '- [ ] Gerar o instalador para **Windows**',
+      '- [ ] Revisar as *notas da versão*',
+      '> Publicar até `sexta-feira`, depois do almoço.',
+      'O <!-- comentário #1: confirmar com o time -->texto do anúncio<!-- /comentário #1 --> está no [rascunho](rascunho.md).',
+    ],
+    edits: [
+      { line: 4, find: '[ ]', replace: '[x]', log: 'Outro programa marcou “Gerar o instalador” como feito.' },
+      { line: 3, find: 'Testes passando', replace: 'Testes passando (412 de 412)', log: 'Outro programa acrescentou o total de testes.' },
+      { line: 5, find: '[ ]', replace: '[x]', log: 'Outro programa marcou “Revisar as notas” como feito.' },
+    ],
+    deadline: 6,
+    days: ['sexta-feira', 'segunda-feira', 'quinta-feira', 'quarta-feira'],
+    msg: {
+      saved: 'Salvo',
+      unsaved: 'Não salvo',
+      paused: 'Gravação pausada',
+      merged: 'Suas mudanças não salvas foram mantidas.',
+      conflict: 'Você mudou o prazo para {mine}, e outro programa mudou para {disk} antes de isso ser salvo.',
+      usedDisk: 'A versão do disco ficou.',
+      keptMine: 'A sua versão foi gravada.',
+      undone: 'O seu texto voltou.',
+      ticked: 'Você marcou uma tarefa.',
+      done: 'O outro programa não tem mais o que mudar. Recomece para ver de novo.',
+    },
+  },
+}[lang];
+---
+<section class="block" aria-labelledby="tinta-try">
+  <h2 id="tinta-try">{copy.title}</h2>
+  <p class="note">{copy.note}</p>
+  <div class="demo" data-tinta>
+    <script type="application/json" data-config set:html={JSON.stringify(config)}></script>
+    <div class="app">
+      <div class="tabbar"><span class="tab"><span class="dot" data-dirty hidden></span>{copy.file}</span></div>
+      <div class="banner" data-banner hidden>
+        <p><strong>{copy.conflictTitle}</strong> <span>{copy.conflictBody}</span></p>
+        <div class="banner-actions">
+          <button type="button" class="btn btn--small" data-resolve="disk" title={copy.undoHint}>{copy.useDisk}</button>
+          <button type="button" class="btn btn--small btn--chrome" data-resolve="mine">{copy.keepMine}</button>
+        </div>
+      </div>
+      <div class="sheet" data-sheet tabindex="0" role="group" aria-label={copy.editor}></div>
+      <div class="status">
+        <span class="log" data-log aria-live="polite"></span>
+        <button type="button" class="undo" data-undo title={copy.undoHint} hidden>{copy.undo}</button>
+        <span class="saved" data-saved></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn--small btn--chrome" data-external>{copy.external}</button>
+      <button type="button" class="btn btn--small" data-conflict>{copy.conflict}</button>
+      <button type="button" class="reset" data-reset>{copy.reset}</button>
+    </div>
+    <p class="fine">{copy.fine}</p>
+  </div>
+</section>
+
+<script>
+  type Range = { from: number; to: number };
+  type Diff = { from: number; to: number; insert: string };
+  type Change = { i: number; before: string; after: string; typing?: boolean };
+  type Token = { from: number; to: number; kind: 'text' | 'mark' | 'widget'; cls?: string[]; widget?: 'bullet' | 'check' | 'checked' };
+  type Config = {
+    doc: string[];
+    edits: { line: number; find: string; replace: string; log: string }[];
+    deadline: number;
+    days: string[];
+    msg: Record<'saved' | 'unsaved' | 'paused' | 'merged' | 'conflict' | 'usedDisk' | 'keptMine' | 'undone' | 'ticked' | 'done', string>;
+  };
+
+  // ------------------------------------------------------------------ Markdown, line by line
+
+  const BLOCK = /^(#{1,2} |> |- \[[ x]\] |- )/;
+  const INLINE = /\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`|\[([^\]]+)\]\([^)]*\)|<!-- coment[aá]rio #(\d+)( ✓)?: (.*?) -->|<!-- \/coment[aá]rio #\d+ -->/gu;
+
+  /** Splits a line into text, syntax marks and widgets, each with its place in the raw line. */
+  function parse(raw: string) {
+    const tokens: Token[] = [];
+    let block = 'p';
+    let pos = 0;
+    let note: { id: string; text: string; done: boolean } | null = null;
+    let inComment = false;
+    const mark = (from: number, to: number) => tokens.push({ from, to, kind: 'mark' });
+    const text = (from: number, to: number, cls: string[] = []) => {
+      if (to > from) tokens.push({ from, to, kind: 'text', cls: inComment ? [...cls, 'cmt'] : cls });
+    };
+    const head = raw.match(BLOCK)?.[1];
+    if (head) {
+      if (head === '# ') block = 'h1';
+      else if (head === '## ') block = 'h2';
+      else if (head === '> ') block = 'quote';
+      else block = head === '- [x] ' ? 'li is-done' : 'li';
+      if (head.startsWith('- ')) tokens.push({ from: 0, to: head.length, kind: 'widget', widget: head === '- ' ? 'bullet' : head === '- [x] ' ? 'checked' : 'check' });
+      else mark(0, head.length);
+      pos = head.length;
+    }
+    INLINE.lastIndex = pos;
+    for (let m; (m = INLINE.exec(raw)); ) {
+      const s = m.index;
+      const e = s + m[0].length;
+      text(pos, s);
+      if (m[1] !== undefined) { mark(s, s + 2); text(s + 2, e - 2, ['b']); mark(e - 2, e); }
+      else if (m[2] !== undefined) { mark(s, s + 1); text(s + 1, e - 1, ['i']); mark(e - 1, e); }
+      else if (m[3] !== undefined) { mark(s, s + 1); text(s + 1, e - 1, ['code']); mark(e - 1, e); }
+      else if (m[4] !== undefined) { mark(s, s + 1); text(s + 1, s + 1 + m[4].length, ['a']); mark(s + 1 + m[4].length, e); }
+      else if (m[5] !== undefined) { mark(s, e); inComment = true; note = { id: m[5], done: !!m[6], text: m[7] }; }
+      else { mark(s, e); inComment = false; }
+      pos = e;
+    }
+    text(pos, raw.length);
+    return { block, tokens, note };
+  }
+
+  // ------------------------------------------------------------------ diff and merge
+
+  const WORD = /[\p{L}\p{N}]/u;
+  const isWord = (c: string | undefined) => c !== undefined && WORD.test(c);
+
+  /** The one passage that turns `a` into `b`, grown to whole words so the highlight reads well. */
+  function diff(a: string, b: string): Diff | null {
+    if (a === b) return null;
+    let p = 0;
+    while (p < a.length && p < b.length && a[p] === b[p]) p++;
+    let s = 0;
+    while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+    while (p > 0 && isWord(a[p - 1]) && (isWord(a[p]) || isWord(b[p]))) p--;
+    let ea = a.length - s;
+    let eb = b.length - s;
+    while (ea < a.length && isWord(a[ea]) && (isWord(a[ea - 1]) || isWord(b[eb - 1]))) { ea++; eb++; }
+    return { from: p, to: ea, insert: b.slice(p, eb) };
+  }
+
+  /** Did both sides touch the same place? Crossing, touching or inserting at the same point all count. */
+  const overlaps = (a: Diff, b: Diff) => a.from <= b.to && b.from <= a.to;
+
+  // ------------------------------------------------------------------ caret
+
+  function getCaret(el: HTMLElement): number | null {
+    const sel = getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.endContainer)) return null;
+    const before = document.createRange();
+    before.selectNodeContents(el);
+    before.setEnd(range.endContainer, range.endOffset);
+    return before.toString().length;
+  }
+
+  function setCaret(el: HTMLElement, pos: number) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let left = pos;
+    let target: Node = el;
+    let offset = el.childNodes.length;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.textContent!.length;
+      if (left <= length) { target = node; offset = left; break; }
+      left -= length;
+    }
+    const range = document.createRange();
+    range.setStart(target, offset);
+    range.collapse(true);
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  /** Where in the raw line a click landed, read from the rendered text under the pointer. */
+  function rawOffsetAt(x: number, y: number, line: HTMLElement, fallback: number) {
+    let node: Node | null = null;
+    let offset = 0;
+    if ('caretPositionFromPoint' in document) {
+      const p = document.caretPositionFromPoint(x, y);
+      if (p) { node = p.offsetNode; offset = p.offset; }
+    } else if ('caretRangeFromPoint' in document) {
+      const r = (document as Document).caretRangeFromPoint(x, y);
+      if (r) { node = r.startContainer; offset = r.startOffset; }
+    }
+    const host = node?.nodeType === Node.TEXT_NODE ? node.parentElement : null;
+    if (host && line.contains(host) && host.dataset.from) return Number(host.dataset.from) + offset;
+    return fallback;
+  }
+
+  const editable = (() => {
+    try {
+      const probe = document.createElement('div');
+      probe.contentEditable = 'plaintext-only';
+      return probe.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true';
+    } catch {
+      return 'true';
+    }
+  })();
+
+  // ------------------------------------------------------------------ the demo
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-tinta]')) setup(root);
+
+  function setup(root: HTMLElement) {
+    const cfg = JSON.parse(root.querySelector('[data-config]')!.textContent!) as Config;
+    const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
+    const sheet = $('[data-sheet]');
+    const banner = $('[data-banner]');
+    const logEl = $('[data-log]');
+    const savedEl = $('[data-saved]');
+    const dirtyDot = $('[data-dirty]');
+    const undoBtn = $<HTMLButtonElement>('[data-undo]');
+    const externalBtn = $<HTMLButtonElement>('[data-external]');
+    const conflictBtn = $<HTMLButtonElement>('[data-conflict]');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+    let base = [...cfg.doc]; // what is on "disk", the last saved text
+    let ours = [...cfg.doc]; // what is in the editor
+    let conflict: string[] | null = null;
+    let history: Change[][] = [];
+    let lastTyped = 0;
+    let step = 0;
+    let busy = false;
+    let active = -1;
+    let flash = new Map<number, Range[]>();
+    let fading = false;
+    let timer = 0;
+
+    const rows = cfg.doc.map((_, i) => {
+      const row = document.createElement('div');
+      const line = document.createElement('div');
+      const card = document.createElement('aside');
+      line.className = 'ln';
+      line.dataset.i = String(i);
+      line.spellcheck = false;
+      card.className = 'card';
+      card.hidden = true;
+      row.append(line, card);
+      sheet.append(row);
+      return { row, line, card };
+    });
+
+    const span = (cls: string, text = '', from?: number) => {
+      const el = document.createElement('span');
+      el.className = cls;
+      el.textContent = text;
+      if (from !== undefined) el.dataset.from = String(from);
+      return el;
+    };
+
+    /** Draws one line: formatted when idle, raw with dimmed syntax while being edited. */
+    function render(i: number) {
+      const { row, line, card } = rows[i];
+      const raw = ours[i];
+      const editing = i === active;
+      const caret = editing && document.activeElement === line ? getCaret(line) : null;
+      const { block, tokens, note } = parse(raw);
+      const ranges = flash.get(i) ?? [];
+      const lit = ranges.filter((r) => r.to > r.from);
+      const cuts = ranges.filter((r) => r.to === r.from).map((r) => r.from);
+      const fl = (a: number, b: number) => (lit.some((r) => r.from < b && a < r.to) ? (fading ? ' fl is-fading' : ' fl') : '');
+      const out: Node[] = [];
+      const cut = (pos: number) => {
+        const k = cuts.indexOf(pos);
+        if (k >= 0) { cuts.splice(k, 1); out.push(span('del' + (fading ? ' is-fading' : ''))); }
+      };
+      for (const t of tokens) {
+        cut(t.from);
+        if (!editing && t.kind === 'mark') continue;
+        if (!editing && t.kind === 'widget') {
+          const w = span(`w-${t.widget}${fl(t.from, t.to)}`, t.widget === 'bullet' ? '•' : '');
+          if (t.widget !== 'bullet') w.dataset.check = '';
+          out.push(w);
+          continue;
+        }
+        const stops = [t.from, ...lit.flatMap((r) => [r.from, r.to]).filter((p) => p > t.from && p < t.to), t.to].sort((a, b) => a - b);
+        for (let k = 0; k < stops.length - 1; k++) {
+          const [a, b] = [stops[k], stops[k + 1]];
+          if (b <= a) continue;
+          const cls = t.kind === 'text' ? (t.cls ?? []).join(' ') : 'mk';
+          out.push(span(cls + fl(a, b), raw.slice(a, b), a));
+        }
+      }
+      cuts.forEach(() => out.push(span('del' + (fading ? ' is-fading' : ''))));
+      row.className = `row is-${block}${editing ? ' is-active' : ''}`;
+      line.replaceChildren(...out);
+      card.hidden = !note;
+      if (note) {
+        card.classList.toggle('is-done', note.done);
+        card.replaceChildren(span('card-id', `#${note.id}`), document.createTextNode(` ${note.text}`));
+      }
+      if (caret !== null) setCaret(line, Math.min(caret, raw.length));
+    }
+
+    const renderAll = () => rows.forEach((_, i) => render(i));
+
+    function refresh() {
+      const dirty = ours.some((l, i) => l !== base[i]);
+      savedEl.textContent = conflict ? cfg.msg.paused : dirty ? cfg.msg.unsaved : cfg.msg.saved;
+      dirtyDot.hidden = !dirty && !conflict;
+      banner.hidden = !conflict;
+      externalBtn.disabled = busy || !!conflict;
+      conflictBtn.disabled = busy || !!conflict;
+    }
+
+    const log = (text: string) => { logEl.textContent = text; };
+
+    function lightUp(ranges: Map<number, Range[]>) {
+      clearTimeout(timer);
+      flash = ranges;
+      fading = false;
+      renderAll();
+      // Strong for a few seconds, then it fades out, like the app. Without motion it just goes away.
+      timer = window.setTimeout(() => {
+        if (reduce.matches) { flash = new Map(); renderAll(); return; }
+        fading = true;
+        renderAll();
+        timer = window.setTimeout(() => { flash = new Map(); fading = false; renderAll(); }, 1500);
+      }, reduce.matches ? 5000 : 3500);
+    }
+
+    /** Takes in what is now on disk: replaces the passages that changed and merges them with unsaved edits. */
+    function fromDisk(theirs: string[], what: string) {
+      if (conflict) { conflict = theirs; return; }
+      const old = base;
+      base = [...theirs];
+      const lit = new Map<number, Range[]>();
+      const dirty = ours.some((l, i) => l !== old[i]);
+      if (!dirty) {
+        theirs.forEach((t, i) => {
+          const d = diff(ours[i], t);
+          if (d) lit.set(i, [{ from: d.from, to: d.from + d.insert.length }]);
+        });
+        ours = [...theirs];
+        log(what);
+        lightUp(lit);
+        refresh();
+        return;
+      }
+      // Unsaved edits: merge both versions from the last saved one, or stop if they touched the same passage.
+      const plans: { i: number; ext: Diff; local: Diff | null }[] = [];
+      for (let i = 0; i < theirs.length; i++) {
+        const ext = diff(old[i], theirs[i]);
+        if (!ext) continue;
+        const local = diff(old[i], ours[i]);
+        if (local && overlaps(local, ext)) {
+          conflict = [...theirs];
+          log(what);
+          refresh();
+          return;
+        }
+        plans.push({ i, ext, local });
+      }
+      for (const { i, ext, local } of plans) {
+        const shift = local && ext.from >= local.to ? local.insert.length - (local.to - local.from) : 0;
+        const from = ext.from + shift;
+        ours[i] = ours[i].slice(0, from) + ext.insert + ours[i].slice(ext.to + shift);
+        lit.set(i, [{ from, to: from + ext.insert.length }]);
+      }
+      log(`${what} ${cfg.msg.merged}`);
+      lightUp(lit);
+      refresh();
+    }
+
+    function resolve(choice: 'disk' | 'mine') {
+      if (!conflict) return;
+      const theirs = conflict;
+      conflict = null;
+      if (choice === 'mine') {
+        base = [...ours];
+        log(cfg.msg.keptMine);
+        renderAll();
+      } else {
+        // Goes into the history: Ctrl+Z brings your text back.
+        const changes: Change[] = [];
+        const lit = new Map<number, Range[]>();
+        theirs.forEach((t, i) => {
+          const d = diff(ours[i], t);
+          if (!d) return;
+          changes.push({ i, before: ours[i], after: t });
+          lit.set(i, [{ from: d.from, to: d.from + d.insert.length }]);
+        });
+        ours = [...theirs];
+        base = [...theirs];
+        if (changes.length) history.push(changes);
+        undoBtn.hidden = false;
+        log(cfg.msg.usedDisk);
+        lightUp(lit);
+      }
+      refresh();
+    }
+
+    function record(i: number, before: string, after: string) {
+      const now = Date.now();
+      const top = history.at(-1);
+      const last = top?.length === 1 ? top[0] : null;
+      if (last?.typing && last.i === i && last.after === before && now - lastTyped < 1000) last.after = after;
+      else history.push([{ i, before, after, typing: true }]);
+      lastTyped = now;
+      undoBtn.hidden = true;
+    }
+
+    function undo() {
+      const changes = history.pop();
+      if (!changes) return;
+      for (const c of [...changes].reverse()) if (ours[c.i] === c.after) ours[c.i] = c.before;
+      if (!undoBtn.hidden) log(cfg.msg.undone);
+      undoBtn.hidden = true;
+      flash.forEach((_, i) => changes.some((c) => c.i === i) && flash.delete(i));
+      renderAll();
+      refresh();
+    }
+
+    // ---------------------------------------------------------------- editing
+
+    function activate(i: number, pos: number) {
+      const previous = active;
+      active = i;
+      if (previous >= 0 && previous !== i) {
+        rows[previous].line.removeAttribute('contenteditable');
+        render(previous);
+      }
+      const { line } = rows[i];
+      line.setAttribute('contenteditable', editable);
+      render(i);
+      line.focus({ preventScroll: true });
+      setCaret(line, Math.min(pos, ours[i].length));
+    }
+
+    function deactivate() {
+      if (active < 0) return;
+      const i = active;
+      active = -1;
+      rows[i].line.removeAttribute('contenteditable');
+      render(i);
+    }
+
+    sheet.addEventListener('mousedown', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-check]')) { event.preventDefault(); return; }
+      const line = target.closest<HTMLElement>('.ln');
+      if (!line || Number(line.dataset.i) === active) return;
+      event.preventDefault();
+      const i = Number(line.dataset.i);
+      activate(i, rawOffsetAt(event.clientX, event.clientY, line, ours[i].length));
+    });
+
+    // The checkboxes tick like in the app: a change of your own, still unsaved.
+    sheet.addEventListener('click', (event) => {
+      const box = (event.target as HTMLElement).closest<HTMLElement>('[data-check]');
+      if (!box) return;
+      const i = Number(box.closest<HTMLElement>('.ln')!.dataset.i);
+      const before = ours[i];
+      const after = before.startsWith('- [x] ') ? before.replace('- [x] ', '- [ ] ') : before.replace('- [ ] ', '- [x] ');
+      record(i, before, after);
+      ours[i] = after;
+      flash.delete(i);
+      render(i);
+      log(cfg.msg.ticked);
+      refresh();
+    });
+
+    sheet.addEventListener('input', (event) => {
+      if (active < 0) return;
+      const i = active;
+      const raw = (rows[i].line.textContent ?? '').replace(/\n/g, '');
+      record(i, ours[i], raw);
+      ours[i] = raw;
+      flash.delete(i);
+      if (!(event as InputEvent).isComposing) render(i);
+      refresh();
+    });
+    sheet.addEventListener('compositionend', () => active >= 0 && render(active));
+
+    sheet.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        undo();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === 'y' || event.key.toLowerCase() === 'z')) {
+        event.preventDefault();
+        return;
+      }
+      if (active < 0) {
+        if (event.target === sheet && (event.key === 'Enter' || event.key === 'ArrowDown')) {
+          event.preventDefault();
+          activate(0, ours[0].length);
+        }
+        return;
+      }
+      const line = rows[active].line;
+      if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const next = active + (event.key === 'ArrowUp' ? -1 : 1);
+        const pos = event.key === 'Enter' ? 0 : getCaret(line) ?? 0;
+        if (next >= 0 && next < rows.length) activate(next, pos);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        deactivate();
+        sheet.focus();
+      }
+    });
+
+    sheet.addEventListener('focusout', (event) => {
+      const to = event.relatedTarget as Node | null;
+      if (!to || !sheet.contains(to) || to === sheet) deactivate();
+    });
+
+    // ---------------------------------------------------------------- the other program
+
+    externalBtn.addEventListener('click', () => {
+      while (step < cfg.edits.length) {
+        const e = cfg.edits[step++];
+        if (!base[e.line].includes(e.find)) continue;
+        const theirs = [...base];
+        theirs[e.line] = base[e.line].replace(e.find, e.replace);
+        if (theirs[e.line] === base[e.line]) continue;
+        fromDisk(theirs, e.log);
+        return;
+      }
+      log(cfg.msg.done);
+    });
+
+    // You change the deadline and, before it is saved, the other program changes the same word.
+    conflictBtn.addEventListener('click', () => {
+      const q = cfg.deadline;
+      const re = /`([^`]*)`/;
+      const now = base[q].match(re)?.[1];
+      const mine = cfg.days.find((d) => d !== now && d !== ours[q].match(re)?.[1]) ?? cfg.days[1];
+      const disk = cfg.days.find((d) => d !== now && d !== mine) ?? cfg.days[2];
+      const source = re.test(ours[q]) ? ours[q] : base[q];
+      const typed = source.replace(re, `\`${mine}\``);
+      if (re.test(base[q]) && typed !== ours[q]) {
+        record(q, ours[q], typed);
+        ours[q] = typed;
+        flash.delete(q);
+        render(q);
+      }
+      busy = true;
+      refresh();
+      window.setTimeout(() => {
+        busy = false;
+        const theirs = [...base];
+        theirs[q] = re.test(base[q]) ? base[q].replace(re, `\`${disk}\``) : `${base[q]} ${disk}`;
+        fromDisk(theirs, cfg.msg.conflict.replace('{mine}', mine).replace('{disk}', disk));
+        refresh();
+      }, reduce.matches ? 0 : 700);
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-resolve]').forEach((b) =>
+      b.addEventListener('click', () => resolve(b.dataset.resolve as 'disk' | 'mine')),
+    );
+    undoBtn.addEventListener('click', undo);
+
+    $('[data-reset]').addEventListener('click', () => {
+      clearTimeout(timer);
+      deactivate();
+      base = [...cfg.doc];
+      ours = [...cfg.doc];
+      conflict = null;
+      history = [];
+      step = 0;
+      flash = new Map();
+      fading = false;
+      undoBtn.hidden = true;
+      log('');
+      renderAll();
+      refresh();
+    });
+
+    renderAll();
+    refresh();
+  }
+</script>
+
+<style>
+  .block { display: flex; flex-direction: column; gap: 10px; }
+  .block h2 { font-size: 20px; }
+  .note { color: var(--muted); font-size: 15px; max-width: 44rem; }
+  .demo { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+
+  /* The app: a tab, the sheet and a status bar, on the site's ink. */
+  .app { border: 2px solid var(--line); border-radius: 14px; overflow: hidden; background: rgba(6, 8, 36, .85); }
+  .tabbar { display: flex; padding: 8px 10px 0; background: rgba(34, 54, 255, .12); border-bottom: 2px solid var(--line); }
+  .tab {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; margin-bottom: -2px;
+    border: 2px solid var(--line); border-bottom-color: transparent; border-radius: 10px 10px 0 0;
+    background: rgba(6, 8, 36, .95); font-size: 13px; color: var(--cream);
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cream); }
+
+  .banner {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 12px 18px;
+    background: #1b1f5c; border-bottom: 2px solid var(--line); box-shadow: inset 4px 0 0 var(--pink); font-size: 15px;
+  }
+  .banner[hidden] { display: none; }
+  .banner p { flex: 1 1 22rem; }
+  .banner span { color: var(--muted); }
+  .banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .sheet { padding: 22px clamp(14px, 3vw, 28px) 26px; font-size: 16px; line-height: 1.6; color: #d6d9f7; }
+  .sheet:focus-visible { outline-offset: -4px; }
+
+  /* A line on the left, its comment card in the margin on the right. */
+  .sheet :global(.row) { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 4px 20px; align-items: start; }
+  .sheet :global(.ln) {
+    min-height: 1.6em; padding: 1px 8px; margin-inline: -8px; border-radius: 6px; cursor: text;
+    white-space: pre-wrap; overflow-wrap: anywhere; outline: none; caret-color: var(--cream);
+  }
+  .sheet :global(.is-active .ln) { background: rgba(242, 239, 228, .06); box-shadow: inset 2px 0 0 var(--cyan); }
+  .sheet :global(.is-h1 .ln) { font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--cream); line-height: 1.3; padding-block: 2px 8px; }
+  .sheet :global(.is-h2 .ln) { font-family: var(--display); font-size: 16px; font-weight: 700; color: var(--cream); margin-top: 12px; padding-bottom: 4px; }
+  .sheet :global(.is-quote .ln) { color: var(--muted); border-left: 3px solid var(--lilac); border-radius: 0 6px 6px 0; margin-block: 8px; padding-left: 12px; margin-left: 0; }
+  .sheet :global(.is-li .ln) { padding-left: 36px; text-indent: -28px; }
+  .sheet :global(.is-li.is-active .ln) { padding-left: 8px; text-indent: 0; }
+  .sheet :global(.is-done .ln) { color: var(--muted); }
+  .sheet :global(.is-p .ln) { margin-top: 6px; }
+
+  .sheet :global(.mk) { color: #6c72b6; }
+  .sheet :global(.b) { font-weight: 700; color: var(--cream); }
+  .sheet :global(.i) { font-style: italic; }
+  .sheet :global(.code) { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: rgba(242, 239, 228, .1); padding: 1px 5px; border-radius: 5px; }
+  .sheet :global(.a) { color: var(--cream); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lilac); }
+  .sheet :global(.cmt) { background: rgba(200, 184, 255, .16); border-bottom: 2px solid rgba(200, 184, 255, .6); }
+  .sheet :global(.w-bullet) { display: inline-block; width: 28px; padding-left: 6px; text-indent: 0; color: var(--lilac); }
+  .sheet :global(.w-check), .sheet :global(.w-checked) {
+    display: inline-block; width: 16px; height: 16px; margin-right: 12px; vertical-align: -2px; text-indent: 0;
+    border: 2px solid var(--cream); border-radius: 4px; cursor: pointer;
+  }
+  .sheet :global(.w-checked) {
+    background: var(--cream) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.5l2.2 2.2L9.5 3.8' fill='none' stroke='%230a0c33' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat;
+  }
+
+  /* What changed outside: lit in green, then fading away. A removal is a thin green bar. */
+  .sheet :global(.fl) { background-color: rgba(163, 199, 156, .3); box-shadow: 0 0 0 1px rgba(163, 199, 156, .3); border-radius: 3px; }
+  .sheet :global(.w-check.fl), .sheet :global(.w-checked.fl) { box-shadow: 0 0 0 3px rgba(163, 199, 156, .7); }
+  .sheet :global(.fl.is-fading) { animation: fl-out 1.5s ease-out forwards; }
+  .sheet :global(.del) { display: inline-block; width: 2px; height: 1.1em; margin: 0 1px; vertical-align: -.15em; border-radius: 1px; background: rgb(163, 199, 156); }
+  .sheet :global(.del.is-fading) { animation: del-out 1.5s ease-out forwards; }
+  @keyframes fl-out { to { background-color: transparent; box-shadow: 0 0 0 1px transparent; } }
+  @keyframes del-out { to { opacity: 0; } }
+
+  .sheet :global(.card) {
+    font-size: 13px; line-height: 1.45; padding: 8px 10px; border-radius: 10px; margin-top: 4px;
+    background: rgba(200, 184, 255, .1); border: 2px solid rgba(200, 184, 255, .45); color: var(--cream);
+  }
+  .sheet :global(.card[hidden]) { display: none; }
+  .sheet :global(.card.is-done) { opacity: .6; }
+  .sheet :global(.card-id) { font-weight: 700; color: var(--lilac); }
+
+  .status {
+    display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 6px 14px;
+    border-top: 2px solid var(--line); font-size: 13px; color: var(--muted);
+  }
+  .log { flex: 1; }
+  .saved { flex: none; color: var(--cream); }
+  .undo {
+    flex: none; padding: 2px 10px; border-radius: 999px; border: 2px solid var(--cream);
+    background: none; color: var(--cream); font: inherit; cursor: pointer;
+  }
+  .undo[hidden] { display: none; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .actions .btn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+  .reset { background: none; border: 0; padding: 10px 6px; color: var(--muted); font: inherit; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .reset:hover { color: var(--cream); }
+  .fine { color: var(--muted); font-size: 14px; max-width: 44rem; }
+
+  @media (max-width: 640px) {
+    .sheet :global(.row) { grid-template-columns: minmax(0, 1fr); }
+    .sheet :global(.card) { justify-self: start; margin: 0 0 6px; }
+    .actions .btn { flex: 1 1 auto; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sheet :global(.fl.is-fading), .sheet :global(.del.is-fading) { animation: none; }
+  }
+</style>

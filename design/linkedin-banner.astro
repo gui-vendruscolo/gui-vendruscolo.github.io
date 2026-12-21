@@ -1,0 +1,128 @@
+---
+// LinkedIn banner, 1584 × 396, as a whole document. It is not a page of the site: to export it, a page in
+// src/pages renders it for a moment (see README). LinkedIn covers the bottom left with the profile photo, so
+// everything that has to be read sits right of x = 480.
+import '@fontsource/unbounded/latin-700.css';
+import '@fontsource/unbounded/latin-900.css';
+import '@fontsource/schibsted-grotesk/latin-500.css';
+import '@fontsource/schibsted-grotesk/latin-700.css';
+import '../src/styles/global.css';
+import Wordmark from '../src/components/Wordmark.astro';
+
+interface Props {
+  /** false: no gui wordmark; the text moves to the centre and grows. */
+  gui?: boolean;
+}
+const { gui = true } = Astro.props;
+const W = 1584, H = 396;
+
+// Static wireframe globe: parallels and meridians on a tilted sphere. Back lines are fainter.
+const tilt = -0.42, spin = 0.6, R = 300, cx = 1330, cy = 210;
+const point = (lat: number, lon: number) => {
+  const x0 = Math.cos(lat) * Math.sin(lon + spin);
+  const y0 = Math.sin(lat);
+  const z0 = Math.cos(lat) * Math.cos(lon + spin);
+  const y = y0 * Math.cos(tilt) - z0 * Math.sin(tilt);
+  const z = y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
+  return { x: cx + x0 * R, y: cy - y * R, z };
+};
+const front: string[] = [], back: string[] = [];
+const add = (pts: { x: number; y: number; z: number }[]) => {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const seg = `M${a.x.toFixed(1)} ${a.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+    ((a.z + b.z) / 2 >= 0 ? front : back).push(seg);
+  }
+};
+const deg = Math.PI / 180;
+for (let lat = -75; lat <= 75; lat += 15) {
+  const pts = []; for (let lon = 0; lon <= 360; lon += 4) pts.push(point(lat * deg, lon * deg)); add(pts);
+}
+for (let lon = 0; lon < 180; lon += 15) {
+  const pts = []; for (let lat = 0; lat <= 360; lat += 4) pts.push(point(lat * deg, lon * deg)); add(pts);
+}
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="robots" content="noindex" />
+  <title>LinkedIn banner</title>
+</head>
+<body>
+  <div class:list={['banner', { plain: !gui }]}>
+    <div class="halftone" aria-hidden="true"></div>
+    <svg class="globe" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <path d={back.join('')} stroke="#f2efe4" stroke-opacity=".07" stroke-width="1.5" fill="none" />
+      <path d={front.join('')} stroke="#f2efe4" stroke-opacity=".2" stroke-width="1.5" fill="none" />
+    </svg>
+    <!-- Glyphs from the marks board, above the area the profile photo covers. The ring's back half is cut
+         with ink so it reads as passing behind the planet. -->
+    <svg class="glyph planet" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-18 50 52)"><ellipse cx="50" cy="52" rx="46" ry="13" fill="none" stroke="#f2efe4" stroke-width="5" /></g><circle cx="50" cy="52" r="26" fill="#f2efe4" /><g transform="rotate(-18 50 52)" fill="none" stroke-linecap="round"><path d="M4 52A46 13 0 0 0 96 52" stroke="#0a0c33" stroke-width="13" /><path d="M4 52A46 13 0 0 0 96 52" stroke="#f2efe4" stroke-width="5" /></g><circle cx="84" cy="14" r="5" fill="#9cf0ff" /></svg>
+    <svg class="glyph star" viewBox="0 0 100 100" aria-hidden="true"><path d="M6 94Q24 58 52 44Q32 64 16 98Z" fill="#2236ff" /><polygon points="68,8 74.5,23.1 90.8,24.6 78.5,35.4 82.1,51.4 68,43 53.9,51.4 57.5,35.4 45.2,24.6 61.5,23.1" fill="#f2efe4" stroke="#f2efe4" stroke-width="5" stroke-linejoin="round" /><path d="M24 16C25 25 27 27 34 28C27 29 25 31 24 40C23 31 21 29 14 28C21 27 23 25 24 16Z" fill="#ff9fe0" /></svg>
+
+    {gui && <div class="mark"><Wordmark label="" id="li" /></div>}
+
+    <div class="copy">
+      <p class="line">Software engineer bringing fun ideas to life</p>
+      <p class="url">gui-vendruscolo.github.io</p>
+    </div>
+
+    <svg class="spark s1" viewBox="0 0 66 66" aria-hidden="true"><path d="M33 0C36 30 36 30 66 33C36 36 36 36 33 66C30 36 30 36 0 33C30 30 30 30 33 0Z" fill="#f2efe4" /></svg>
+    <svg class="spark s2" viewBox="0 0 66 66" aria-hidden="true"><path d="M33 0C36 30 36 30 66 33C36 36 36 36 33 66C30 36 30 36 0 33C30 30 30 30 33 0Z" fill="#9cf0ff" /></svg>
+    <svg class="spark s3" viewBox="0 0 66 66" aria-hidden="true"><path d="M33 0C36 30 36 30 66 33C36 36 36 36 33 66C30 36 30 36 0 33C30 30 30 30 33 0Z" fill="#ff9fe0" /></svg>
+    <div class="scan" aria-hidden="true"></div>
+  </div>
+</body>
+</html>
+<style>
+  /* The dev server adds its toolbar to every page; it must not end up in the picture. */
+  :global(astro-dev-toolbar) { display: none !important; }
+  :global(html), :global(body) { margin: 0; width: 1584px; height: 396px; overflow: hidden; background: var(--ink); min-height: 0; }
+  .banner {
+    position: relative; width: 1584px; height: 396px; overflow: hidden;
+    background:
+      radial-gradient(ellipse 60% 120% at 78% 50%, rgba(34, 54, 255, .38), transparent 70%),
+      var(--ink);
+  }
+  /* Cobalt halftone fading out towards the photo on the left. */
+  .halftone {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle, rgba(34, 54, 255, .55) 2px, transparent 2.6px) 0 0 / 14px 14px;
+    -webkit-mask-image: linear-gradient(100deg, transparent 0 30%, #000 62%, transparent 92%);
+    mask-image: linear-gradient(100deg, transparent 0 30%, #000 62%, transparent 92%);
+    opacity: .55;
+  }
+  .globe { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .glyph { position: absolute; display: block; }
+  .planet { left: 64px; top: 34px; width: 128px; transform: rotate(-6deg); }
+  .star { left: 214px; top: 70px; width: 92px; }
+
+  .mark { position: absolute; left: 470px; top: 22px; width: 600px; }
+  .mark :global(.wordmark) { display: block; width: 100%; height: auto; overflow: visible; }
+  .mark :global(.tw) { animation: none; }
+
+  .copy { position: absolute; left: 1094px; top: 118px; width: 450px; display: flex; flex-direction: column; gap: 16px; }
+  .line { margin: 0; font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1.16; text-wrap: balance; color: var(--cream); letter-spacing: -.01em; }
+  .url {
+    align-self: flex-start; margin: 6px 0 0; padding: 9px 20px; border-radius: 999px;
+    background: var(--chrome); color: var(--ink); font-family: var(--body); font-weight: 700; font-size: 18px;
+    box-shadow: 5px 5px 0 var(--cobalt);
+  }
+
+  .spark { position: absolute; }
+  .s1 { width: 34px; left: 1050px; top: 300px; }
+  .s2 { width: 22px; left: 1530px; top: 40px; }
+  .s3 { width: 18px; left: 430px; top: 70px; }
+
+  /* Without the wordmark the text takes the middle, starting clear of the photo. */
+  .plain .copy { left: 540px; top: 100px; width: 660px; gap: 18px; }
+  .plain .line { font-size: 46px; line-height: 1.1; }
+  .plain .url { font-size: 20px; }
+  .plain .s1 { left: 1250px; top: 280px; }
+
+  .scan {
+    position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 3px);
+  }
+</style>

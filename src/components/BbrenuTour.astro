@@ -1,0 +1,149 @@
+---
+// A tour of the Bbrenu portfolio inside one of this site's windows: a thumbnail per section of the
+// live site switches the big screenshot. The prints are 2x screenshots shown smaller, so they are
+// smoothed when scaled down, not pixelated; the original PNG opens at full size.
+import Window from './Window.astro';
+import { asset, type Lang } from '../i18n/ui';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+
+const copy = {
+  en: {
+    title: 'A tour of the site',
+    note: 'Pick a section to see how it turned out. These are screenshots of the live site.',
+    prev: 'Previous section',
+    next: 'Next section',
+    full: 'Open the full-size screenshot',
+  },
+  pt: {
+    title: 'Um passeio pelo site',
+    note: 'Escolha uma seção para ver como ela ficou. São prints do site no ar.',
+    prev: 'Seção anterior',
+    next: 'Próxima seção',
+    full: 'Abrir o print em tamanho real',
+  },
+}[lang];
+
+const shots = [
+  { id: 'home', en: 'Home', pt: 'Início',
+    enText: 'The opening: the name in a pixel font with a blinking cursor. On scroll it fades and blurs while the work slides up over it.',
+    ptText: 'A abertura: o nome em fonte pixelada com um cursor piscando. Ao rolar, ela se apaga e desfoca enquanto as obras sobem por cima.' },
+  { id: 'portrait', en: 'Portraits', pt: 'Retratos',
+    enText: 'Each category is a row of pieces, and each piece sits in a small window with its file name in the bar.',
+    ptText: 'Cada categoria é uma linha de peças, e cada peça fica numa janelinha com o nome do arquivo na barra.' },
+  { id: 'ui', en: 'UI', pt: 'Interfaces',
+    enText: 'Game interface screens, kept at the size they were drawn so the pixel art stays sharp.',
+    ptText: 'Telas de interface de jogo, no tamanho em que foram desenhadas, para a pixel art continuar nítida.' },
+  { id: 'architecture', en: 'Architecture', pt: 'Arquitetura',
+    enText: 'Isometric buildings. The pieces of a row come in one after another when the row reaches the screen.',
+    ptText: 'Construções isométricas. As peças de uma linha entram uma depois da outra quando a linha chega na tela.' },
+  { id: 'animation', en: 'Animation', pt: 'Animação',
+    enText: 'Animated GIFs that play right in the gallery.',
+    ptText: 'GIFs animados que rodam direto na galeria.' },
+  { id: 'monster', en: 'Monsters', pt: 'Monstros',
+    enText: 'Creatures on flat color backgrounds. A new category only needs files named like monster_01.png.',
+    ptText: 'Criaturas sobre fundos de cor chapada. Uma categoria nova só precisa de arquivos com nomes como monster_01.png.' },
+  { id: 'necro', en: 'Necro', pt: 'Necro',
+    enText: 'Characters and sprites for a necromancy theme.',
+    ptText: 'Personagens e sprites com tema de necromancia.' },
+  { id: 'ascii', en: 'ASCII', pt: 'ASCII',
+    enText: 'ASCII art shows one piece at a time, with arrows between them. On phones the pieces stack in a column.',
+    ptText: 'A arte ASCII mostra uma peça por vez, com setas entre elas. No celular as peças viram uma coluna.' },
+  { id: 'viewer', en: 'Viewer', pt: 'Visualizador',
+    enText: 'Clicking a piece opens it larger in a window. It closes with the X, a click outside or Esc.',
+    ptText: 'Clicar numa peça abre ela maior numa janela. Fecha no X, clicando fora ou com Esc.' },
+];
+const text = (s: (typeof shots)[number]) => (lang === 'pt' ? s.ptText : s.enText);
+const first = shots[0];
+---
+<section class="block" aria-labelledby="bb-tour">
+  <h2 id="bb-tour">{copy.title}</h2>
+  <p class="note">{copy.note}</p>
+  <Window title="bbrenu-art.github.io" as="div" class="tour">
+    <div data-tour>
+      <figure class="screen">
+        <img data-shot src={asset(`projects/bbrenu-art/${first.id}.webp`)} alt={text(first)} width="2880" height="1800" decoding="async" />
+        <figcaption>
+          <span data-caption>{text(first)}</span>
+          <a data-full href={asset(`projects/bbrenu-art/${first.id}.png`)}>{copy.full}</a>
+        </figcaption>
+      </figure>
+      <div class="nav">
+        <button type="button" class="arrow" data-step="-1" aria-label={copy.prev}>◄</button>
+        <fieldset class="thumbs">
+          <legend class="sr">{copy.title}</legend>
+          {shots.map((s, i) => (
+            <label class="thumb">
+              <input type="radio" name="bb-shot" value={s.id} data-text={text(s)} checked={i === 0} />
+              <img src={asset(`projects/bbrenu-art/thumbs/${s.id}.webp`)} alt="" width="320" height="200" loading="lazy" />
+              <span>{s[lang]}</span>
+            </label>
+          ))}
+        </fieldset>
+        <button type="button" class="arrow" data-step="1" aria-label={copy.next}>►</button>
+      </div>
+    </div>
+  </Window>
+</section>
+
+<script>
+  import { asset } from '../i18n/ui';
+  for (const tour of document.querySelectorAll<HTMLElement>('[data-tour]')) {
+    const shot = tour.querySelector<HTMLImageElement>('[data-shot]')!;
+    const caption = tour.querySelector<HTMLElement>('[data-caption]')!;
+    const full = tour.querySelector<HTMLAnchorElement>('[data-full]')!;
+    const radios = [...tour.querySelectorAll<HTMLInputElement>('input[name="bb-shot"]')];
+    const show = (input: HTMLInputElement) => {
+      shot.src = asset(`projects/bbrenu-art/${input.value}.webp`);
+      shot.alt = input.dataset.text ?? '';
+      caption.textContent = input.dataset.text ?? '';
+      // Keep the chosen thumbnail in view when the arrows step past the visible ones.
+      input.closest('.thumb')!.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      full.href = asset(`projects/bbrenu-art/${input.value}.png`);
+    };
+    tour.addEventListener('change', (e) => show(e.target as HTMLInputElement));
+    for (const b of tour.querySelectorAll<HTMLButtonElement>('[data-step]')) {
+      b.addEventListener('click', () => {
+        const i = radios.findIndex((r) => r.checked);
+        const next = radios[(i + Number(b.dataset.step) + radios.length) % radios.length];
+        next.checked = true;
+        show(next);
+      });
+    }
+  }
+</script>
+
+<style>
+  .block { display: flex; flex-direction: column; gap: 10px; }
+  .block h2 { font-size: 20px; }
+  .note { color: var(--muted); font-size: 15px; max-width: 44rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .block :global(.tour) { margin-top: 6px; }
+  [data-tour] { display: flex; flex-direction: column; gap: 14px; }
+  .screen { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .screen img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 10px; border: 2px solid var(--line); background: #0a0a0b; }
+  figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 15px; color: #d6d9f7; min-height: 3.2em; }
+  figcaption a { font-size: 14px; color: var(--muted); }
+  .nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  .arrow {
+    flex: none;
+    width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--cream); background: none;
+    color: var(--cream); font-size: 14px; cursor: pointer;
+  }
+  .arrow:hover { background: rgba(242, 239, 228, .1); }
+  /* A fieldset keeps its content's width unless told otherwise, which pushed the row over the next arrow. */
+  .thumbs {
+    min-inline-size: 0; border: 0; margin: 0; padding: 6px 6px 10px; display: grid; grid-auto-flow: column;
+    grid-auto-columns: 112px; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 6px;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .thumb { scroll-snap-align: start; }
+  .thumb { position: relative; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #d6d9f7; cursor: pointer; }
+  .thumb input { position: absolute; opacity: 0; pointer-events: none; }
+  .thumb img { width: 100%; height: auto; border-radius: 6px; outline: 2px solid transparent; outline-offset: 2px; }
+  .thumb input:checked + img { outline-color: var(--cream); box-shadow: 4px 4px 0 var(--cobalt); }
+  .thumb input:checked ~ span { color: var(--cream); font-weight: 700; }
+  .thumb input:focus-visible + img { outline-color: var(--cyan); }
+  @media (max-width: 640px) { .arrow { display: none; } .nav { grid-template-columns: minmax(0, 1fr); } }
+</style>

@@ -4,12 +4,18 @@ import Base from '../layouts/Base.astro';
 import Window from '../components/Window.astro';
 import ProjectArt from '../components/ProjectArt.astro';
 import TextureLab from '../components/TextureLab.astro';
+import TintaDemo from '../components/TintaDemo.astro';
+import BbrenuTour from '../components/BbrenuTour.astro';
 import { path, useTranslations, type Lang } from '../i18n/ui';
 
 interface Props { lang: Lang; entry: CollectionEntry<'projects'> }
 const { lang, entry } = Astro.props;
 const t = useTranslations(lang);
 const { Content } = await render(entry);
+// Interactive pieces that show a project working, by slug. A project without one shows its cover or icon.
+const demos = { 'texture-lab': TextureLab, tinta: TintaDemo, 'bbrenu-art': BbrenuTour } as const;
+const Demo = demos[entry.id.split('/')[1] as keyof typeof demos];
+const { icon, cover } = entry.data;
 ---
 <Base title={`${entry.data.title}, Guilherme`} description={entry.data.summary} current="projects" task={entry.data.file}>
   <div class="wrap page">
@@ -19,9 +25,10 @@ const { Content } = await render(entry);
         <h1>{entry.data.title}</h1>
         <p class="sum">{entry.data.summary}</p>
       </header>
-      {entry.data.icon === 'texture'
-        ? <TextureLab lang={lang} />
-        : <div class="art"><ProjectArt icon={entry.data.icon} label={t('project.media')} /></div>}
+      {(cover || !Demo) && (
+        <div class:list={['art', { 'art--clip': typeof cover === 'object' }]}><ProjectArt lang={lang} icon={icon} cover={cover} label={t('project.media')} /></div>
+      )}
+      {Demo && <Demo lang={lang} />}
       <div class="prose"><Content /></div>
       <dl class="meta">
         <div><dt>{t('project.stack')}</dt><dd>{entry.data.stack.join(', ')}</dd></div>
@@ -41,6 +48,7 @@ const { Content } = await render(entry);
   h1 { font-size: clamp(28px, 5vw, 48px); font-weight: 900; }
   .sum { font-size: 19px; line-height: 1.5; max-width: 40rem; }
   .art { max-width: 560px; width: 100%; }
+  .art--clip { max-width: none; }
   .meta { margin: 0; display: grid; gap: 16px; border-top: 2px solid var(--line); padding-top: 20px; }
   .meta dt { font-family: var(--display); font-size: 13px; color: var(--muted); }
   .meta dd { margin: 4px 0 0; }

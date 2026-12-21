@@ -1,29 +1,122 @@
 ---
-// The picture inside a project's window: real tiles from the texture extension, a slot for Tinta
-// until there is a recording.
+// The picture inside a project's window: a recording or picture when the project has a cover,
+// real tiles from the texture extension, or a labelled slot until there is something to show.
 import Icon from './Icon.astro';
-import { asset } from '../i18n/ui';
-interface Props { icon: 'tinta' | 'texture' | 'file'; label: string }
-const { icon, label } = Astro.props;
+import { asset, useTranslations, type Lang } from '../i18n/ui';
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  lang: Lang;
+  icon: CollectionEntry<'projects'>['data']['icon'];
+  cover?: CollectionEntry<'projects'>['data']['cover'];
+  /** Text for the empty slot. */
+  label: string;
+  /** Set where the cover only decorates a link, so screen readers skip it. */
+  decorative?: boolean;
+  /** Crop a clip to a square, the size of the texture tiles, so cards in a grid line up. */
+  square?: boolean;
+}
+const { lang, icon, cover, label, decorative = false, square = false } = Astro.props;
+const alt = decorative || typeof cover !== 'object' ? undefined : cover.alt;
+const t = useTranslations(lang);
 // Tiles repeat at their real size, so each cell shows a crisp piece of a seamless texture.
 const tiles = ['bricks', 'wood', 'fabric', 'grass', 'metal', 'stone', 'dirt', 'sand', 'concrete'];
 ---
-{icon === 'texture' ? (
+{typeof cover === 'object' ? (
+  <div class:list={['clip', { 'clip--square': square }]} data-clip style={square ? undefined : `aspect-ratio: ${cover.width} / ${cover.height}`}>
+    <video
+      autoplay muted loop playsinline preload="metadata"
+      width={cover.width} height={cover.height} poster={asset(cover.poster)}
+      aria-label={alt} aria-hidden={alt ? undefined : 'true'}
+    >
+      <source src={asset(cover.webm)} type="video/webm" />
+      <source src={asset(cover.mp4)} type="video/mp4" />
+    </video>
+    {/* Runs while the page is parsed, before the clip can start: with reduced motion it never autoplays. */}
+    <script is:inline>
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const v = document.currentScript.previousElementSibling;
+        v.removeAttribute('autoplay'); v.pause(); v.parentElement.classList.add('is-paused');
+      }
+    </script>
+    <button type="button" class="toggle" data-toggle data-play={t('video.play')} data-pause={t('video.pause')} aria-label={t('video.pause')}>
+      <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4h3v12H6zM11 4h3v12h-3z"></path></svg>
+      <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"></path></svg>
+    </button>
+  </div>
+) : cover ? (
+  <img class="cover" src={asset(cover)} alt="" loading="lazy" />
+) : icon === 'texture' ? (
   <div class="tiles" aria-hidden="true">
-    {tiles.map((t) => <span style={`background-image: url(${asset(`projects/texture-lab/materials/${t}.png`)})`}></span>)}
+    {tiles.map((tile) => <span style={`background-image: url(${asset(`projects/texture-lab/materials/${tile}.png`)})`}></span>)}
   </div>
 ) : (
   <div class="slot">
-    <Icon name={icon === 'tinta' ? 'tinta' : 'file'} size={72} />
+    <Icon name={icon} size={72} />
     <span>{label}</span>
   </div>
 )}
+
+<script>
+  // Clips play only while on screen, and the button pauses or resumes them. A clip the visitor
+  // paused stays paused when it scrolls back into view.
+  const label = (clip: HTMLElement, button: HTMLButtonElement) => {
+    const paused = clip.classList.contains('is-paused');
+    button.setAttribute('aria-label', (paused ? button.dataset.play : button.dataset.pause) ?? '');
+  };
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const clip = entry.target as HTMLElement;
+      const video = clip.querySelector('video')!;
+      if (!entry.isIntersecting) video.pause();
+      else if (!clip.classList.contains('is-paused')) video.play().catch(() => {});
+    }
+  });
+  for (const clip of document.querySelectorAll<HTMLElement>('[data-clip]')) {
+    const video = clip.querySelector('video')!;
+    const button = clip.querySelector<HTMLButtonElement>('[data-toggle]')!;
+    label(clip, button);
+    seen.observe(clip);
+    button.addEventListener('click', (event) => {
+      event.preventDefault();
+      const paused = !clip.classList.contains('is-paused');
+      clip.classList.toggle('is-paused', paused);
+      if (paused) video.pause();
+      else video.play().catch(() => {});
+      label(clip, button);
+    });
+  }
+</script>
+
 <style>
   .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tiles span {
     aspect-ratio: 1; border-radius: 6px; background-size: 128px; background-position: center;
     image-rendering: pixelated; box-shadow: inset 0 0 0 1px rgba(10, 12, 51, .35);
   }
+  .cover { display: block; width: 100%; border-radius: 12px; border: 2px solid rgba(242, 239, 228, .45); }
+
+  .clip { position: relative; width: 100%; border-radius: 12px; overflow: hidden; border: 2px solid rgba(242, 239, 228, .45); background: #000; }
+  .clip video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .clip--square { aspect-ratio: 1; }
+  /* Playing: a small pause button in the corner. Paused: a big play button in the middle. */
+  .toggle {
+    position: absolute; z-index: 2; right: 10px; bottom: 10px; display: grid; place-items: center;
+    width: 40px; height: 40px; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--ink); background: var(--cream); color: var(--ink);
+    box-shadow: 3px 3px 0 var(--cobalt); opacity: .85;
+  }
+  .toggle:hover, .toggle:focus-visible { opacity: 1; }
+  .toggle svg { width: 16px; height: 16px; fill: currentColor; }
+  .i-play { display: none; }
+  .is-paused .i-play { display: block; }
+  .is-paused .i-pause { display: none; }
+  .is-paused .toggle {
+    right: 50%; bottom: 50%; transform: translate(50%, 50%);
+    width: 68px; height: 68px; opacity: 1; background: var(--chrome); box-shadow: 5px 5px 0 var(--cobalt);
+  }
+  .is-paused .toggle svg { width: 26px; height: 26px; margin-left: 3px; }
+
   .slot {
     aspect-ratio: 3 / 2; border-radius: 12px; display: grid; place-content: center; justify-items: center; gap: 10px;
     background: radial-gradient(circle, rgba(34, 54, 255, .55) 1.5px, transparent 2px) 0 0/10px 10px, rgba(10, 12, 51, .6);
